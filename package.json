@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "node --experimental-strip-types --test src/views/equity/runExclusive.test.mjs",
     "images:webp": "node scripts/convert-png-to-webp.mjs"
   },
   "dependencies": {
