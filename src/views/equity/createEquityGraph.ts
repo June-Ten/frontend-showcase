@@ -14,6 +14,7 @@ import {
   stopAllHoverAntPolylineEdges,
   syncAllHoverAntPolylineEdges,
 } from './hoverAntPolylineEdge'
+import { createExclusiveRunner } from './runExclusive'
 
 registerHoverAntPolyline()
 
@@ -228,6 +229,8 @@ export function createEquityGraph(container: HTMLElement, data: EquityGraphData)
   let collapseBadgeVersion = 0
   const nodePositions = new Map<string, { x: number; y: number }>()
   const nodeIdSet = new Set(data.nodes.map((node) => node.id))
+  // Serialize collapse/expand so previousHidden cannot drift from on-screen visibility.
+  const runExclusive = createExclusiveRunner()
 
   let graph!: G6Graph
 
@@ -334,15 +337,19 @@ export function createEquityGraph(container: HTMLElement, data: EquityGraphData)
   }
 
   async function toggleUpstream(nodeId: string) {
-    if (collapsedUpstream.has(nodeId)) collapsedUpstream.delete(nodeId)
-    else collapsedUpstream.add(nodeId)
-    await applyVisibility([nodeId])
+    await runExclusive(async () => {
+      if (collapsedUpstream.has(nodeId)) collapsedUpstream.delete(nodeId)
+      else collapsedUpstream.add(nodeId)
+      await applyVisibility([nodeId])
+    })
   }
 
   async function toggleDownstream(nodeId: string) {
-    if (collapsedDownstream.has(nodeId)) collapsedDownstream.delete(nodeId)
-    else collapsedDownstream.add(nodeId)
-    await applyVisibility([nodeId])
+    await runExclusive(async () => {
+      if (collapsedDownstream.has(nodeId)) collapsedDownstream.delete(nodeId)
+      else collapsedDownstream.add(nodeId)
+      await applyVisibility([nodeId])
+    })
   }
 
   function handleBadgeClick(event: IPointerEvent) {
@@ -465,24 +472,30 @@ export function createEquityGraph(container: HTMLElement, data: EquityGraphData)
 
   const controller: EquityGraphController = {
     async reset() {
-      collapsedUpstream.clear()
-      collapsedDownstream.clear()
-      await applyVisibility()
-      await graph.fitView()
+      await runExclusive(async () => {
+        collapsedUpstream.clear()
+        collapsedDownstream.clear()
+        await applyVisibility()
+        await graph.fitView()
+      })
     },
     async expandAll() {
-      collapsedUpstream.clear()
-      collapsedDownstream.clear()
-      await applyVisibility()
+      await runExclusive(async () => {
+        collapsedUpstream.clear()
+        collapsedDownstream.clear()
+        await applyVisibility()
+      })
     },
     async collapseAll() {
-      collapsedUpstream.clear()
-      collapsedDownstream.clear()
-      for (const node of data.nodes) {
-        if (hasUpstreamBranch(topo, node.id)) collapsedUpstream.add(node.id)
-        if (hasDownstreamBranch(topo, node.id)) collapsedDownstream.add(node.id)
-      }
-      await applyVisibility()
+      await runExclusive(async () => {
+        collapsedUpstream.clear()
+        collapsedDownstream.clear()
+        for (const node of data.nodes) {
+          if (hasUpstreamBranch(topo, node.id)) collapsedUpstream.add(node.id)
+          if (hasDownstreamBranch(topo, node.id)) collapsedDownstream.add(node.id)
+        }
+        await applyVisibility()
+      })
     },
   }
 
