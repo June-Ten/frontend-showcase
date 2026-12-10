@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import type { ChatMessage, Conversation, SuggestionCard } from '../types'
 import { useChatSSE } from './useChatSSE'
 
@@ -112,6 +112,8 @@ export function useChat() {
   }
 
   function selectConversation(id: string) {
+    if (id === activeConversationId.value) return
+    stopStreaming()
     activeConversationId.value = id
   }
 
@@ -189,6 +191,10 @@ export function useChat() {
     inputText.value = prompt
     void sendMessage(prompt)
   }
+
+  onUnmounted(() => {
+    stopStreaming()
+  })
 
   return {
     conversations,
