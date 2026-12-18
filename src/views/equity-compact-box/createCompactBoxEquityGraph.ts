@@ -27,6 +27,10 @@ import {
   EDGE_PERCENT_LABEL_STYLE,
   PENETRATION_THEME,
 } from './penetrationTheme'
+import {
+  canStartCompactBoxTreeAction,
+  withCompactBoxLazyLoad,
+} from './badgeActionGate'
 
 registerCompactBoxTreePolyline()
 
@@ -302,7 +306,7 @@ export async function createCompactBoxEquityGraph(
   }
 
   async function handleBadgeClick(nodeId: string) {
-    if (lazyLoadingNodeId !== null) return
+    if (!canStartCompactBoxTreeAction(lazyLoadingNodeId, isCompactBoxVisibilityAnimating())) return
 
     const nodeData = graph.getNodeData(nodeId)
     if (!canShowExpandBadge(nodeData)) return
@@ -321,31 +325,34 @@ export async function createCompactBoxEquityGraph(
     const lazy = hasLazyChildren(nodeData)
 
     if (!loaded && lazy) {
-      lazyLoadingNodeId = nodeId
-      await refreshBadges([nodeId])
-
-      try {
-        const children = await fetchInvestChildren(nodeId)
-
-        lazyLoadingNodeId = null
-
-        if (children.length === 0) {
-          graph.updateNodeData([{ id: nodeId, data: { ...nodeData.data, hasChildren: false } }])
+      await withCompactBoxLazyLoad({
+        setLock: (id) => {
+          lazyLoadingNodeId = id
+        },
+        nodeId,
+        run: async () => {
           await refreshBadges([nodeId])
-          return
-        }
 
-        const childIds = children.map((child) => child.id)
-        await runWithVisibilityAnimation(graph, async () => {
-          graph.addChildrenData(nodeId, children.map(toLazyChildNodeData))
-          patchTreeEdgePorts(graph, nodeId, childIds)
-          await graph.expandElement(nodeId, EXPAND_COLLAPSE_OPTIONS)
-        })
-        await refreshBadges([nodeId])
-      } catch {
-        lazyLoadingNodeId = null
-        await refreshBadges([nodeId])
-      }
+          try {
+            const children = await fetchInvestChildren(nodeId)
+
+            if (children.length === 0) {
+              graph.updateNodeData([{ id: nodeId, data: { ...nodeData.data, hasChildren: false } }])
+              return
+            }
+
+            const childIds = children.map((child) => child.id)
+            await runWithVisibilityAnimation(graph, async () => {
+              graph.addChildrenData(nodeId, children.map(toLazyChildNodeData))
+              patchTreeEdgePorts(graph, nodeId, childIds)
+              await graph.expandElement(nodeId, EXPAND_COLLAPSE_OPTIONS)
+            })
+          } catch {
+            // Keep the node collapsed; the lock is released in finally so a retry can start.
+          }
+        },
+      })
+      await refreshBadges([nodeId])
       return
     }
 
