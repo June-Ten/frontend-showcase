@@ -8,6 +8,8 @@ const props = defineProps<{
   src: string
   active?: boolean
   lockX?: boolean
+  /** CSS transform scale of an ancestor. Pointer deltas are in screen px. */
+  dragScale?: number
 }>()
 
 const emit = defineEmits<{
@@ -35,12 +37,18 @@ function onPointerDown(event: PointerEvent) {
   window.addEventListener('pointerup', onPointerUp)
 }
 
+function getDragScale() {
+  const scale = props.dragScale ?? 1
+  return Number.isFinite(scale) && scale > 0 ? scale : 1
+}
+
 function onPointerMove(event: PointerEvent) {
   if (!dragging) return
+  const scale = getDragScale()
   if (!props.lockX) {
-    x.value = originX + event.clientX - startX
+    x.value = originX + (event.clientX - startX) / scale
   }
-  y.value = originY + event.clientY - startY
+  y.value = originY + (event.clientY - startY) / scale
 }
 
 function onPointerUp() {

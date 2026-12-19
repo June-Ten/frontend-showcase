@@ -114,6 +114,7 @@ onMounted(() => {
               :width="seal.width"
               :height="seal.height"
               :src="seal.src"
+              :drag-scale="fitScale"
               active
               lock-x
               @drag-end="emit('drag-end')"
