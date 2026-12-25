@@ -822,6 +822,8 @@ export function createGlobe3d(
   ].join(';')
   canvas.parentElement?.appendChild(tooltip)
 
+  let disposed = false
+
   const setActiveProvince = (name: string | null, event?: PointerEvent) => {
     const markerName = name ? PROVINCE_MARKERS[name] : undefined
     cityMarkers.cities.forEach((item) => {
@@ -842,6 +844,7 @@ export function createGlobe3d(
   }
 
   const handlePointerMove = (event: PointerEvent) => {
+    if (disposed) return
     const rect = canvas.getBoundingClientRect()
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -855,7 +858,10 @@ export function createGlobe3d(
     setActiveProvince(provinces.pickUv(uv.x, uv.y), event)
   }
 
-  const handlePointerLeave = () => setActiveProvince(null)
+  const handlePointerLeave = () => {
+    if (disposed) return
+    setActiveProvince(null)
+  }
 
   canvas.addEventListener('pointermove', handlePointerMove)
   canvas.addEventListener('pointerleave', handlePointerLeave)
@@ -864,6 +870,7 @@ export function createGlobe3d(
   let introProgress = 0
 
   const resize = () => {
+    if (disposed) return
     const rect = canvas.parentElement?.getBoundingClientRect() ?? canvas.getBoundingClientRect()
     const width = Math.max(rect.width, 1)
     const height = Math.max(rect.height, 1)
@@ -884,6 +891,7 @@ export function createGlobe3d(
   }
 
   const render = () => {
+    if (disposed) return
     const delta = Math.min(clock.getDelta(), 0.05)
     introProgress = Math.min(introProgress + delta / 1.6, 1)
     const eased = 1 - Math.pow(1 - introProgress, 4)
@@ -911,6 +919,8 @@ export function createGlobe3d(
   }
 
   const dispose = () => {
+    if (disposed) return
+    disposed = true
     canvas.removeEventListener('pointermove', handlePointerMove)
     canvas.removeEventListener('pointerleave', handlePointerLeave)
     tooltip.remove()
@@ -941,6 +951,8 @@ export function createGlobe3d(
     sunTexture.dispose()
     sunMaterial.dispose()
     renderer.dispose()
+    // dispose() does not drop the GPU context; browsers cap ~8–16 per origin
+    renderer.forceContextLoss()
   }
 
   resize()

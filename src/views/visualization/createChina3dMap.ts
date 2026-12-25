@@ -584,6 +584,7 @@ export function createChina3dMap(
   const pointer = new THREE.Vector2()
   const interactiveMeshes = [...pillarMeshes, ...provinceMeshes]
   let highlightedMeshes: THREE.Mesh[] = []
+  let disposed = false
 
   const clearHighlight = () => {
     highlightedMeshes.forEach((mesh) => {
@@ -593,6 +594,7 @@ export function createChina3dMap(
   }
 
   const handlePointerMove = (event: PointerEvent) => {
+    if (disposed) return
     const rect = canvas.getBoundingClientRect()
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -633,6 +635,7 @@ export function createChina3dMap(
   }
 
   const handlePointerLeave = () => {
+    if (disposed) return
     clearHighlight()
     tooltip.style.display = 'none'
     canvas.style.cursor = ''
@@ -663,6 +666,7 @@ export function createChina3dMap(
   let elapsed = 0
 
   const resize = () => {
+    if (disposed) return
     const rect = canvas.parentElement?.getBoundingClientRect() ?? canvas.getBoundingClientRect()
     const width = Math.max(rect.width, 1)
     const height = Math.max(rect.height, 1)
@@ -673,6 +677,7 @@ export function createChina3dMap(
   }
 
   const render = () => {
+    if (disposed) return
     const delta = clock.getDelta()
     elapsed += delta
 
@@ -700,6 +705,8 @@ export function createChina3dMap(
   }
 
   const dispose = () => {
+    if (disposed) return
+    disposed = true
     canvas.removeEventListener('pointermove', handlePointerMove)
     canvas.removeEventListener('pointerleave', handlePointerLeave)
     tooltip.remove()
@@ -716,6 +723,8 @@ export function createChina3dMap(
     topMaterial.dispose()
     sideMaterial.dispose()
     renderer.dispose()
+    // dispose() does not drop the GPU context; browsers cap ~8–16 per origin
+    renderer.forceContextLoss()
   }
 
   resize()
