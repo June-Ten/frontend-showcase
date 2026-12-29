@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import DOMPurify from 'dompurify'
-import hljs from 'highlight.js/lib/common'
-import { marked } from 'marked'
 import { computed } from 'vue'
+import { renderChatMarkdown } from '../renderChatMarkdown'
 import '../styles/hljs-atom-one-dark.css'
 
 const props = defineProps<{
@@ -10,36 +8,7 @@ const props = defineProps<{
   streaming?: boolean
 }>()
 
-function highlightCode(text: string, lang?: string) {
-  if (lang && hljs.getLanguage(lang)) {
-    return hljs.highlight(text, { language: lang }).value
-  }
-  return hljs.highlightAuto(text).value
-}
-
-marked.setOptions({
-  gfm: true,
-  breaks: true,
-})
-
-marked.use({
-  renderer: {
-    code({ text, lang }) {
-      const language = lang && hljs.getLanguage(lang) ? lang : 'plaintext'
-      const highlighted = highlightCode(text, language === 'plaintext' ? undefined : language)
-      return `<pre class="hljs-code-block"><code class="hljs language-${language}">${highlighted}</code></pre>`
-    },
-  },
-})
-
-const html = computed(() => {
-  if (!props.content) return ''
-  const raw = marked.parse(props.content, { async: false }) as string
-  return DOMPurify.sanitize(raw, {
-    USE_PROFILES: { html: true },
-    ADD_ATTR: ['class'],
-  })
-})
+const html = computed(() => renderChatMarkdown(props.content))
 </script>
 
 <template>
