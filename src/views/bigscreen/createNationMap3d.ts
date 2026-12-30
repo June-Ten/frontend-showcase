@@ -88,6 +88,23 @@ function createBarMesh(
   return { cube, top }
 }
 
+function disposeMaterial(material: THREE.Material | THREE.Material[]) {
+  if (Array.isArray(material)) material.forEach((item) => item.dispose())
+  else material.dispose()
+}
+
+/** scene.remove does not free GPU buffers; geometries must be disposed explicitly. */
+function removeAndDisposeMesh(
+  scene: THREE.Scene,
+  mesh: THREE.Mesh | null,
+  disposeOwnedMaterial = false,
+) {
+  if (!mesh) return
+  scene.remove(mesh)
+  mesh.geometry.dispose()
+  if (disposeOwnedMaterial) disposeMaterial(mesh.material)
+}
+
 export async function createNationMap3d(
   container: HTMLElement,
   onProvinceChange: (name: string) => void,
@@ -331,8 +348,10 @@ export async function createNationMap3d(
   }
 
   const highlightProvinceBar = (provinceName: string) => {
-    if (highlightBar.top) scene.remove(highlightBar.top)
-    if (highlightBar.cube) scene.remove(highlightBar.cube)
+    if (disposed) return
+    // Highlight bars reuse shared materials; only drop their geometries.
+    removeAndDisposeMesh(scene, highlightBar.top)
+    removeAndDisposeMesh(scene, highlightBar.cube)
     highlightBar.top = null
     highlightBar.cube = null
 
@@ -356,11 +375,10 @@ export async function createNationMap3d(
   }
 
   const createTextMesh = (font: Font, provinceName: string, xyz: number[]) => {
+    if (disposed) return
     if (textMesh) {
-      scene.remove(textMesh)
-      textMesh.geometry.dispose()
-      if (Array.isArray(textMesh.material)) textMesh.material.forEach((item) => item.dispose())
-      else textMesh.material.dispose()
+      removeAndDisposeMesh(scene, textMesh, true)
+      textMesh = null
     }
     const geometry = new TextGeometry(provinceName, { font, size: 4, depth: 0.001 })
     geometry.center()
@@ -392,6 +410,7 @@ export async function createNationMap3d(
     loader.load(
       `${import.meta.env.BASE_URL}fonts/${encodeURIComponent('Alimama ShuHeiTi_Bold.json')}`,
       (font) => {
+        if (disposed) return
         cachedFont = font
         createTextMesh(font, provinceName, xyz)
       },
@@ -411,9 +430,10 @@ export async function createNationMap3d(
   }
 
   const initBars = () => {
+    if (disposed) return
     bars.forEach((item) => {
-      scene.remove(item.cube)
-      scene.remove(item.top)
+      removeAndDisposeMesh(scene, item.cube, true)
+      removeAndDisposeMesh(scene, item.top, true)
     })
     bars = []
     provinces.forEach((province) => {
